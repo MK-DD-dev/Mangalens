@@ -11,14 +11,26 @@ jobs:
         with: { gradle-version: '8.13' }
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.31.6"
       - run: unzip -o MangaLens.zip
+      - name: Add uBlock Origin to the built-in browser
+        run: |
+          dir=MangaLens/app/src/main/assets/ublock_origin
+          curl -fL --retry 3 -o ublock.xpi https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi
+          rm -rf "$dir" && mkdir -p "$dir"
+          unzip -q ublock.xpi -d "$dir"
+          test -f "$dir/manifest.json"
       - name: Fetch llama.cpp (pinned)
         run: |
           cd MangaLens
           git init -q llama.cpp
           git -C llama.cpp fetch -q --depth 1 https://github.com/ggml-org/llama.cpp e7cf044795a45a80a7882f2399a462ab7135e521
           git -C llama.cpp checkout -q FETCH_HEAD
-      - run: cd MangaLens && gradle assembleDebug
+      - run: cd MangaLens && gradle assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: MangaLens-apk
-          path: MangaLens/app/build/outputs/apk/debug/app-debug.apk
+          path: MangaLens/app/build/outputs/apk/release/app-release.apk
+      - name: What takes up space
+        run: |
+          apk=MangaLens/app/build/outputs/apk/release/app-release.apk
+          ls -l "$apk"
+          unzip -lv "$apk" | awk 'NF>=8 {print $3, $1, $8}' | sort -rn | head -25
